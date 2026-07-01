@@ -372,12 +372,11 @@ public abstract class KeycloakClientBaseController<R extends CustomResource<? ex
 
             ClientBuilder clientBuilder = ClientBuilderWrapper.create(sslContext, false);
 
-            // because we trust only the server cert, disable hostname verification
-            // - only if the tlsSecret is compromised and traffic to the service hostname can be hijacked,
-            // would this be a problem
-            //
-            // TODO: could warn if a ca cert is set as the server certificate
-            clientBuilder.hostnameVerifier(NoopHostnameVerifier.INSTANCE);
+            // Preserve certificate pinning behavior for leaf certificates. If the configured
+            // certificate is a CA certificate, keep the default hostname verifier enabled.
+            if (shouldDisableHostnameVerification(cert)) {
+                clientBuilder.hostnameVerifier(NoopHostnameVerifier.INSTANCE);
+            }
 
             restEasyClient = clientBuilder.build();
         } catch (CertificateException | NoSuchAlgorithmException | KeyStoreException | IOException
@@ -385,6 +384,10 @@ public abstract class KeycloakClientBaseController<R extends CustomResource<? ex
             throw new RuntimeException(e);
         }
         return restEasyClient;
+    }
+
+    static boolean shouldDisableHostnameVerification(X509Certificate cert) {
+        return cert.getBasicConstraints() < 0;
     }
 
     private static KeyManager[] createKeyManagers(KubernetesClient client, Keycloak keycloak)

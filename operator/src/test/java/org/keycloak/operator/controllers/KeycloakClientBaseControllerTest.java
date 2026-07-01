@@ -1,11 +1,17 @@
 package org.keycloak.operator.controllers;
 
+import java.security.cert.X509Certificate;
+
 import org.keycloak.operator.crds.v2alpha1.client.KeycloakClientStatusCondition;
 import org.keycloak.operator.crds.v2alpha1.client.KeycloakOIDCClientBuilder;
 
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 public class KeycloakClientBaseControllerTest {
 
@@ -24,6 +30,22 @@ public class KeycloakClientBaseControllerTest {
         client.setStatus(status);
         agg = new KeycloakClientBaseController.KeycloakClientStatusAggregator(client);
         agg.setCondition(KeycloakClientStatusCondition.HAS_ERRORS, false, "");
+    }
+
+    @Test
+    public void shouldDisableHostnameVerificationForLeafCertificate() {
+        var cert = mock(X509Certificate.class);
+        when(cert.getBasicConstraints()).thenReturn(-1);
+
+        assertTrue(KeycloakClientBaseController.shouldDisableHostnameVerification(cert));
+    }
+
+    @Test
+    public void shouldNotDisableHostnameVerificationForCaCertificate() {
+        var cert = mock(X509Certificate.class);
+        when(cert.getBasicConstraints()).thenReturn(0);
+
+        assertFalse(KeycloakClientBaseController.shouldDisableHostnameVerification(cert));
     }
 
 }
